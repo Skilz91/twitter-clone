@@ -11,11 +11,15 @@ const TweetSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Optional image URL for the tweet
+    imageUrl: {
+      type: String,
+      default: "",
+    },
     tags: {
       type: [String],
       default: ["general"],
     },
-    // Store the username and ID of the logged-in user who posted this tweet
     author: {
       type: String,
       default: "Anonymous",
@@ -24,7 +28,6 @@ const TweetSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
-    // Array of user IDs who liked this tweet (prevents duplicate likes)
     likedBy: {
       type: [String],
       default: [],

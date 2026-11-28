@@ -4,7 +4,6 @@ import { makeSureDbIsReady } from "@/lib/db";
 import { Tweet } from "@/models/Tweet";
 import { getAuthUser } from "@/lib/auth";
 
-// GET /api/tweets -> public list of all tweets, newest first
 export async function GET() {
   await makeSureDbIsReady();
   const tweets = await Tweet.find({}).sort({ createdAt: -1 }).lean();
@@ -18,7 +17,6 @@ export async function GET() {
   return Response.json(formattedTweets);
 }
 
-// POST /api/tweets -> protected: requires login
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user) {
@@ -32,6 +30,7 @@ export async function POST(request: NextRequest) {
     const tweet = await Tweet.create({
       title: bodyData.title,
       body: bodyData.body,
+      imageUrl: bodyData.imageUrl ? bodyData.imageUrl.trim() : "",
       tags: bodyData.tags && bodyData.tags.length > 0 ? bodyData.tags : ["general"],
       author: user.username,
       authorId: user.userId,

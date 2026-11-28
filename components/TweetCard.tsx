@@ -12,6 +12,7 @@ interface TweetProps {
     id: string;
     title: string;
     body: string;
+    imageUrl?: string;
     tags: string[];
     author?: string;
     authorId?: string;
@@ -31,24 +32,18 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
 
   const isLiked = likedIds.includes(tweet.id);
   const [likesCount, setLikesCount] = useState(tweet.reactions?.likes || 0);
-
-  // Check if the logged-in user owns this tweet
   const isOwner = Boolean(user && tweet.authorId && user.userId === tweet.authorId);
 
   const handleLikeClick = async (e: React.MouseEvent) => {
     e.preventDefault();
-
     if (!user) {
       router.push("/login");
       return;
     }
 
-    // Update local count immediately for snappy UX
     setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
-
     const success = await toggleLike(tweet.id);
     if (!success) {
-      // Roll back if the server rejected it
       setLikesCount((prev) => (isLiked ? prev + 1 : prev - 1));
     }
   };
@@ -89,6 +84,22 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
 
         <h3 style={{ margin: "0 0 8px 0" }}>{tweet.title}</h3>
         <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
+
+        {/* Render optional tweet image cleanly */}
+        {tweet.imageUrl && (
+          <img
+            src={tweet.imageUrl}
+            alt={tweet.title}
+            style={{
+              width: "100%",
+              maxHeight: "320px",
+              objectFit: "cover",
+              borderRadius: "8px",
+              marginBottom: "10px",
+              border: "1px solid #eee",
+            }}
+          />
+        )}
 
         <div style={{ display: "flex", alignItems: "center", gap: "15px", margin: "0 0 8px 0", fontSize: "14px", color: "#666" }}>
           <button

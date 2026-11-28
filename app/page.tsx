@@ -10,6 +10,7 @@ interface Tweet {
   id: string;
   title: string;
   body: string;
+  imageUrl?: string;
   tags: string[];
   author?: string;
   authorId?: string;
@@ -17,11 +18,14 @@ interface Tweet {
   views: number;
 }
 
+const EMOJIS = ["😀", "😂", "🔥", "🚀", "❤️", "👍", "🎉", "💡", "👀", "🙌"];
+
 export default function HomePage() {
   const { user, loading } = useAuth();
   const [tweets, setTweets] = useState<Tweet[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [tagsInput, setTagsInput] = useState("");
 
   useEffect(() => {
@@ -35,6 +39,11 @@ export default function HomePage() {
     loadTweets();
   }, []);
 
+  // Append clicked emoji to the tweet message
+  const handleAddEmoji = (emoji: string) => {
+    setBody((prev) => prev + emoji);
+  };
+
   const handleAddTweet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
@@ -47,7 +56,7 @@ export default function HomePage() {
     const res = await fetch("/api/tweets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, body, tags: parsedTags }),
+      body: JSON.stringify({ title, body, imageUrl, tags: parsedTags }),
     });
 
     if (res.ok) {
@@ -55,6 +64,7 @@ export default function HomePage() {
       setTweets([savedTweet, ...tweets]);
       setTitle("");
       setBody("");
+      setImageUrl("");
       setTagsInput("");
     }
   };
@@ -69,7 +79,6 @@ export default function HomePage() {
         📝 Latest Tweets
       </h1>
 
-      {/* Client-side UX guard: show form only when logged in */}
       {!loading && (
         user ? (
           <form
@@ -104,6 +113,38 @@ export default function HomePage() {
               rows={3}
               style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc", fontSize: "15px", fontFamily: "inherit" }}
             />
+
+            {/* Quick Emoji Picker Bar */}
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: "12px", color: "#666" }}>Add emoji:</span>
+              {EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => handleAddEmoji(emoji)}
+                  style={{
+                    backgroundColor: "#fff",
+                    border: "1px solid #ddd",
+                    borderRadius: "6px",
+                    padding: "4px 8px",
+                    cursor: "pointer",
+                    fontSize: "16px",
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+
+            {/* Optional Image URL Input */}
+            <input
+              type="url"
+              placeholder="Optional Image URL (https://...)"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc", fontSize: "14px" }}
+            />
+
             <input
               type="text"
               placeholder="Tags separated by commas (e.g. nextjs, coding)"
