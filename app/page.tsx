@@ -139,7 +139,8 @@ export default function HomePage() {
             {/* Optional Image URL Input */}
             <input
               type="url"
-              placeholder="Optional Image URL (https://...)"
+              placeholder="Optional Image or Video URL (Image, YouTube, or .mp4)"
+
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               style={{ padding: "10px", borderRadius: "6px", border: "1px solid #ccc", fontSize: "14px" }}

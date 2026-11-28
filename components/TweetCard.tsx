@@ -25,6 +25,14 @@ interface TweetProps {
   onDelete?: (id: string) => void;
 }
 
+// Helper to convert YouTube links (://youtube.com... or youtu.be/...) into embeddable URLs
+function getYouTubeEmbedUrl(url: string): string | null {
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match ? `https://youtube.com{match[1]}` : null;
+}
+
 export default function TweetCard({ tweet, onDelete }: TweetProps) {
   const { user } = useAuth();
   const { likedIds, toggleLike } = useLikes();
@@ -56,6 +64,11 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
     }
   };
 
+  // Detect what kind of media URL was pasted
+  const mediaUrl = tweet.imageUrl || "";
+  const youtubeEmbedUrl = mediaUrl ? getYouTubeEmbedUrl(mediaUrl) : null;
+  const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl);
+
   return (
     <Link href={`/tweet/${tweet.id}`} style={{ textDecoration: "none", color: "inherit" }}>
       <div style={{ border: "1px solid #ddd", padding: "15px", margin: "15px", borderRadius: "8px", cursor: "pointer" }}>
@@ -85,20 +98,48 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
         <h3 style={{ margin: "0 0 8px 0" }}>{tweet.title}</h3>
         <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
 
-        {/* Render optional tweet image cleanly */}
-        {tweet.imageUrl && (
-          <img
-            src={tweet.imageUrl}
-            alt={tweet.title}
-            style={{
-              width: "100%",
-              maxHeight: "320px",
-              objectFit: "cover",
-              borderRadius: "8px",
-              marginBottom: "10px",
-              border: "1px solid #eee",
-            }}
-          />
+        {/* Render YouTube Video, Direct MP4 Video, or Image */}
+        {mediaUrl && (
+          <div onClick={(e) => e.preventDefault()} style={{ marginBottom: "10px" }}>
+            {youtubeEmbedUrl ? (
+              <iframe
+                src={youtubeEmbedUrl}
+                title={tweet.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                style={{
+                  width: "100%",
+                  height: "315px",
+                  borderRadius: "8px",
+                  border: "1px solid #eee",
+                }}
+              />
+            ) : isDirectVideo ? (
+              <video
+                src={mediaUrl}
+                controls
+                style={{
+                  width: "100%",
+                  maxHeight: "320px",
+                  borderRadius: "8px",
+                  border: "1px solid #eee",
+                  backgroundColor: "#000",
+                }}
+              />
+            ) : (
+              <img
+                src={mediaUrl}
+                alt={tweet.title}
+                style={{
+                  width: "100%",
+                  maxHeight: "320px",
+                  objectFit: "cover",
+                  borderRadius: "8px",
+                  border: "1px solid #eee",
+                }}
+              />
+            )}
+          </div>
         )}
 
         <div style={{ display: "flex", alignItems: "center", gap: "15px", margin: "0 0 8px 0", fontSize: "14px", color: "#666" }}>
