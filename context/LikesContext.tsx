@@ -15,27 +15,32 @@ export function LikesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [likedIds, setLikedIds] = useState<string[]>([]);
 
-  // Load the logged-in user's liked tweet IDs whenever they log in or out
+  // Fetch liked tweet IDs from the server only when a user is logged in
   useEffect(() => {
-    if (!user) {
-      setLikedIds([]);
-      return;
-    }
+    if (!user) return;
 
+    let ignore = false;
     async function loadLikes() {
       const res = await fetch("/api/likes");
-      if (res.ok) {
+      if (res.ok && !ignore) {
         const data = await res.json();
         setLikedIds(data.likedIds || []);
       }
     }
     loadLikes();
+
+    return () => {
+      ignore = true;
+    };
   }, [user]);
+
+  // Derive active likes during render (no synchronous setState inside useEffect needed)
+  const activeLikedIds = user ? likedIds : [];
 
   const toggleLike = async (tweetId: string): Promise<boolean> => {
     if (!user) return false;
 
-    const alreadyLiked = likedIds.includes(tweetId);
+    const alreadyLiked = activeLikedIds.includes(tweetId);
 
     // 1. Update UI immediately (optimistic update)
     setLikedIds((prev) =>
@@ -57,7 +62,7 @@ export function LikesProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <LikesContext.Provider value={{ likedIds, toggleLike }}>
+    <LikesContext.Provider value={{ likedIds: activeLikedIds, toggleLike }}>
       {children}
     </LikesContext.Provider>
   );
