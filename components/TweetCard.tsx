@@ -1,104 +1,98 @@
 // components/TweetCard.tsx
-"use client"; // Marks this as a Client Component so we can use useState and onClick events
+"use client";
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
+import { useLikes } from "@/context/LikesContext";
 
-// Define the expected shape of the tweet object passed into this component
 interface TweetProps {
   tweet: {
-    id: string | number;
+    id: string;
     title: string;
     body: string;
     tags: string[];
+    author?: string;
+    authorId?: string;
     reactions: {
       likes: number;
       dislikes: number;
     };
     views: number;
-    userId: number;
   };
+  onDelete?: (id: string) => void;
 }
 
-export default function TweetCard({ tweet }: TweetProps) {
-  // Track the current like and dislike counts displayed on screen
-  const [likes, setLikes] = useState(tweet.reactions.likes);
-  const [dislikes, setDislikes] = useState(tweet.reactions.dislikes);
+export default function TweetCard({ tweet, onDelete }: TweetProps) {
+  const { user } = useAuth();
+  const { likedIds, toggleLike } = useLikes();
+  const router = useRouter();
 
-  // Track whether the user has currently liked or disliked this tweet
-  const [isLiked, setIsLiked] = useState(false);
-  const [isDisliked, setIsDisliked] = useState(false);
+  const isLiked = likedIds.includes(tweet.id);
+  const [likesCount, setLikesCount] = useState(tweet.reactions?.likes || 0);
 
-  // Helper function to send a PATCH request to update the vote count in MongoDB
-  const sendVoteUpdate = async (field: "likes" | "dislikes", amount: number) => {
-    await fetch(`/api/tweets/${tweet.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ field, amount }),
-    });
-  };
+  // Check if the logged-in user owns this tweet
+  const isOwner = Boolean(user && tweet.authorId && user.userId === tweet.authorId);
 
-  // Handle clicking the Like (👍) button
-  const handleLike = async (e: React.MouseEvent) => {
-    e.preventDefault(); // Stop the outer <Link> from opening the individual tweet page
+  const handleLikeClick = async (e: React.MouseEvent) => {
+    e.preventDefault();
 
-    if (isLiked) {
-      // If already liked, undo the like (-1)
-      setLikes(likes - 1);
-      setIsLiked(false);
-      await sendVoteUpdate("likes", -1);
-    } else {
-      // Otherwise, add a like (+1)
-      setLikes(likes + 1);
-      setIsLiked(true);
-      await sendVoteUpdate("likes", 1);
+    if (!user) {
+      router.push("/login");
+      return;
+    }
 
-      // If the user previously disliked this tweet, remove the dislike (-1)
-      if (isDisliked) {
-        setDislikes(dislikes - 1);
-        setIsDisliked(false);
-        await sendVoteUpdate("dislikes", -1);
-      }
+    // Update local count immediately for snappy UX
+    setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
+
+    const success = await toggleLike(tweet.id);
+    if (!success) {
+      // Roll back if the server rejected it
+      setLikesCount((prev) => (isLiked ? prev + 1 : prev - 1));
     }
   };
 
-  // Handle clicking the Dislike (👎) button
-  const handleDislike = async (e: React.MouseEvent) => {
-    e.preventDefault(); // Stop the outer <Link> from opening the individual tweet page
-
-    if (isDisliked) {
-      // If already disliked, undo the dislike (-1)
-      setDislikes(dislikes - 1);
-      setIsDisliked(false);
-      await sendVoteUpdate("dislikes", -1);
-    } else {
-      // Otherwise, add a dislike (+1)
-      setDislikes(dislikes + 1);
-      setIsDisliked(true);
-      await sendVoteUpdate("dislikes", 1);
-
-      // If the user previously liked this tweet, remove the like (-1)
-      if (isLiked) {
-        setLikes(likes - 1);
-        setIsLiked(false);
-        await sendVoteUpdate("likes", -1);
-      }
+  const handleDeleteClick = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/tweets/${tweet.id}`, { method: "DELETE" });
+    if (res.ok && onDelete) {
+      onDelete(tweet.id);
     }
   };
 
   return (
-    // Clicking anywhere on the card navigates to /tweet/[id]
     <Link href={`/tweet/${tweet.id}`} style={{ textDecoration: "none", color: "inherit" }}>
       <div style={{ border: "1px solid #ddd", padding: "15px", margin: "15px", borderRadius: "8px", cursor: "pointer" }}>
-        {/* Tweet Title and Body */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+          <span style={{ fontSize: "13px", fontWeight: "bold", color: "#555" }}>
+            @{tweet.author || "Anonymous"}
+          </span>
+
+          {isOwner && (
+            <button
+              onClick={handleDeleteClick}
+              style={{
+                backgroundColor: "#fee2e2",
+                color: "#dc2626",
+                border: "1px solid #fca5a5",
+                borderRadius: "14px",
+                padding: "3px 10px",
+                fontSize: "12px",
+                cursor: "pointer",
+              }}
+            >
+              🗑️ Delete
+            </button>
+          )}
+        </div>
+
         <h3 style={{ margin: "0 0 8px 0" }}>{tweet.title}</h3>
         <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
 
-        {/* Vote Buttons and View Count Row */}
         <div style={{ display: "flex", alignItems: "center", gap: "15px", margin: "0 0 8px 0", fontSize: "14px", color: "#666" }}>
-          {/* Like Button (highlights in blue when active) */}
           <button
-            onClick={handleLike}
+            onClick={handleLikeClick}
             style={{
               backgroundColor: isLiked ? "#e0f2fe" : "#f3f4f6",
               color: isLiked ? "#0284c7" : "#333",
@@ -109,31 +103,15 @@ export default function TweetCard({ tweet }: TweetProps) {
               fontWeight: isLiked ? "bold" : "normal",
             }}
           >
-            👍 {likes}
+            👍 {likesCount}
           </button>
 
-          {/* Dislike Button (highlights in red when active) */}
-          <button
-            onClick={handleDislike}
-            style={{
-              backgroundColor: isDisliked ? "#fee2e2" : "#f3f4f6",
-              color: isDisliked ? "#dc2626" : "#333",
-              border: isDisliked ? "1px solid #f87171" : "1px solid #ddd",
-              borderRadius: "20px",
-              padding: "4px 12px",
-              cursor: "pointer",
-              fontWeight: isDisliked ? "bold" : "normal",
-            }}
-          >
-            👎 {dislikes}
-          </button>
-
-          {/* Views Counter */}
-          <span>👁️ {tweet.views}</span>
+          <span>👁️ {tweet.views || 1}</span>
         </div>
 
-        {/* Comma-separated list of tags */}
-        <p style={{ margin: 0, color: "#1DA1F2", fontSize: "14px" }}>Tags: {tweet.tags.join(", ")}</p>
+        <p style={{ margin: 0, color: "#1DA1F2", fontSize: "14px" }}>
+          Tags: {tweet.tags?.join(", ")}
+        </p>
       </div>
     </Link>
   );

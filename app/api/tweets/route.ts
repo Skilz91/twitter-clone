@@ -2,25 +2,30 @@
 import { NextRequest } from "next/server";
 import { makeSureDbIsReady } from "@/lib/db";
 import { Tweet } from "@/models/Tweet";
+import { getAuthUser } from "@/lib/auth";
 
-// GET /api/tweets -> return all tweets, newest first
+// GET /api/tweets -> public list of all tweets, newest first
 export async function GET() {
   await makeSureDbIsReady();
-
   const tweets = await Tweet.find({}).sort({ createdAt: -1 }).lean();
 
   const formattedTweets = tweets.map((t) => ({
     ...t,
     id: String(t._id),
+    authorId: t.authorId ? String(t.authorId) : undefined,
   }));
 
   return Response.json(formattedTweets);
 }
 
-// POST /api/tweets -> create a new tweet
+// POST /api/tweets -> protected: requires login
 export async function POST(request: NextRequest) {
-  await makeSureDbIsReady();
+  const user = await getAuthUser();
+  if (!user) {
+    return Response.json({ error: "You must be logged in to post" }, { status: 401 });
+  }
 
+  await makeSureDbIsReady();
   const bodyData = await request.json();
 
   try {
@@ -28,11 +33,14 @@ export async function POST(request: NextRequest) {
       title: bodyData.title,
       body: bodyData.body,
       tags: bodyData.tags && bodyData.tags.length > 0 ? bodyData.tags : ["general"],
+      author: user.username,
+      authorId: user.userId,
     });
 
     const formattedTweet = {
       ...tweet.toObject(),
       id: String(tweet._id),
+      authorId: String(tweet.authorId),
     };
 
     return Response.json(formattedTweet, { status: 201 });

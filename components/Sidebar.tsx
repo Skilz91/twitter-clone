@@ -11,7 +11,7 @@ export default function Sidebar() {
         <Link href="/" style={{ textDecoration: "none", color: "#333" }}>
           🔍 Explore
         </Link>
-        <Link href="/" style={{ textDecoration: "none", color: "#333" }}>
+        <Link href="/profile" style={{ textDecoration: "none", color: "#333" }}>
           👤 Profile
         </Link>
       </nav>
