@@ -9,6 +9,14 @@ const UserSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
+    displayName: {
+      type: String,
+      default: "",
+    },
+    avatarUrl: {
+      type: String,
+      default: "",
+    },
     passwordHash: {
       type: String,
       required: true,
