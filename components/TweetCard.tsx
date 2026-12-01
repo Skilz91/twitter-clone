@@ -27,7 +27,7 @@ interface TweetProps {
   onDelete?: (id: string) => void;
 }
 
-// Convert any YouTube link (watch, shorts, live, youtu.be, m.youtube) into a privacy-enhanced embed URL
+// Extract the 11-character YouTube video ID from any YouTube link format
 function getYouTubeEmbedUrl(url: string): string | null {
   const match = url.match(
     /(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
@@ -134,7 +134,7 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
         <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
       </Link>
 
-      {/* Media Player / Image rendered outside <Link> so videos play reliably */}
+      {/* Media Player / Image */}
       {mediaUrl && (
         <div style={{ marginBottom: "10px" }}>
           {youtubeEmbedUrl ? (
