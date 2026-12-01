@@ -2,17 +2,37 @@
 import { NextRequest } from "next/server";
 import { makeSureDbIsReady } from "@/lib/db";
 import { Tweet } from "@/models/Tweet";
+import { User } from "@/models/User";
 import { getAuthUser } from "@/lib/auth";
 
 export async function GET() {
   await makeSureDbIsReady();
   const tweets = await Tweet.find({}).sort({ createdAt: -1 }).lean();
 
-  const formattedTweets = tweets.map((t) => ({
-    ...t,
-    id: String(t._id),
-    authorId: t.authorId ? String(t.authorId) : undefined,
-  }));
+  // Fetch all users to attach their latest avatarUrl and displayName
+  const users = await User.find({}).select("username displayName avatarUrl").lean();
+  const userMap = new Map(
+    users.map((u) => [
+      String(u._id),
+      {
+        avatarUrl: u.avatarUrl || "",
+        displayName: u.displayName || u.username,
+      },
+    ])
+  );
+
+  const formattedTweets = tweets.map((t) => {
+    const authorIdStr = t.authorId ? String(t.authorId) : undefined;
+    const authorProfile = authorIdStr ? userMap.get(authorIdStr) : undefined;
+
+    return {
+      ...t,
+      id: String(t._id),
+      authorId: authorIdStr,
+      authorAvatar: authorProfile?.avatarUrl || "",
+      authorDisplayName: authorProfile?.displayName || t.author || "Anonymous",
+    };
+  });
 
   return Response.json(formattedTweets);
 }
@@ -27,6 +47,8 @@ export async function POST(request: NextRequest) {
   const bodyData = await request.json();
 
   try {
+    const dbUser = await User.findById(user.userId).select("displayName avatarUrl").lean();
+
     const tweet = await Tweet.create({
       title: bodyData.title,
       body: bodyData.body,
@@ -40,6 +62,8 @@ export async function POST(request: NextRequest) {
       ...tweet.toObject(),
       id: String(tweet._id),
       authorId: String(tweet.authorId),
+      authorAvatar: dbUser?.avatarUrl || "",
+      authorDisplayName: dbUser?.displayName || user.username,
     };
 
     return Response.json(formattedTweet, { status: 201 });
