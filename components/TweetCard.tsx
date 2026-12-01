@@ -27,12 +27,20 @@ interface TweetProps {
   onDelete?: (id: string) => void;
 }
 
-// Extract the 11-character YouTube video ID from any YouTube link format
+// Convert YouTube links into embed URLs cleanly without regex
 function getYouTubeEmbedUrl(url: string): string | null {
-  const match = url.match(
-    /(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
-  );
-  return match ? `https://youtube-nocookie.com{match}` : null;
+  try {
+    const parsed = new URL(url);
+    let videoId = "";
+    if (parsed.hostname.includes("youtu.be")) {
+      videoId = parsed.pathname.slice(1);
+    } else if (parsed.hostname.includes("youtube.com")) {
+      videoId = parsed.searchParams.get("v") || parsed.pathname.split("/").pop() || "";
+    }
+    return videoId ? "https://youtube-nocookie.com" + videoId : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function TweetCard({ tweet, onDelete }: TweetProps) {
@@ -58,7 +66,7 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
   };
 
   const handleDeleteClick = async () => {
-    const res = await fetch(`/api/tweets/${tweet.id}`, { method: "DELETE" });
+    const res = await fetch("/api/tweets/" + tweet.id, { method: "DELETE" });
     if (res.ok && onDelete) {
       onDelete(tweet.id);
     }
@@ -129,7 +137,7 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
       </div>
 
       {/* Clickable Title & Body linking to /tweet/[id] */}
-      <Link href={`/tweet/${tweet.id}`} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+      <Link href={"/tweet/" + tweet.id} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
         <h3 style={{ margin: "0 0 8px 0" }}>{tweet.title}</h3>
         <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
       </Link>
@@ -163,7 +171,7 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
               }}
             />
           ) : (
-            <Link href={`/tweet/${tweet.id}`}>
+            <Link href={"/tweet/" + tweet.id}>
               <img
                 src={mediaUrl}
                 alt={tweet.title}
