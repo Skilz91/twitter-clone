@@ -70,3 +70,7 @@ html.dark textarea {
   border-color: #475569 !important;
 }
 
+html.dark aside {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
