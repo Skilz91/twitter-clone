@@ -24,3 +24,49 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Dark Mode Theme */
+html.dark body {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark header,
+html.dark main,
+html.dark form,
+html.dark div[style*="background-color: rgb(255, 255, 255)"],
+html.dark div[style*="background-color: #fff"],
+html.dark div[style*="background-color: #ffffff"] {
+  background-color: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+html.dark main[style*="background-color: #eef6fd"],
+html.dark main[style*="background-color: rgb(238, 246, 253)"] {
+  background-color: #0f172a !important;
+}
+
+html.dark form[style*="background-color: #f8fafc"],
+html.dark div[style*="background-color: #f8fafc"] {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark p,
+html.dark strong,
+html.dark span,
+html.dark a {
+  color: #f1f5f9;
+}
+
+html.dark input,
+html.dark textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+

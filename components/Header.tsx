@@ -1,6 +1,7 @@
 // components/Header.tsx
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -9,6 +10,17 @@ import RediBanner from "./RediBanner";
 export default function Header() {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
+  const [darkMode, setDarkMode] = useState(false);
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    if (next) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -25,7 +37,25 @@ export default function Header() {
             🐦 Twitter Clone
           </Link>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "15px", fontSize: "14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "14px" }}>
+            {/* Dark Mode Toggle Button */}
+            <button
+              onClick={toggleDarkMode}
+              title="Toggle Dark Mode"
+              style={{
+                backgroundColor: darkMode ? "#334155" : "#f3f4f6",
+                color: darkMode ? "#f8fafc" : "#1e293b",
+                border: "1px solid #cbd5e1",
+                borderRadius: "20px",
+                padding: "6px 12px",
+                cursor: "pointer",
+                fontSize: "13px",
+                fontWeight: "600",
+              }}
+            >
+              {darkMode ? "☀️ Light" : "🌙 Dark"}
+            </button>
+
             {loading ? (
               <span style={{ color: "#888" }}>Loading...</span>
             ) : user ? (
