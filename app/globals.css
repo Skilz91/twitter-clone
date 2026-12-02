@@ -1,38 +1,13 @@
-@import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/* Dark Mode Theme */
+/* app/globals.css - Dark Mode Theme */
 html.dark body {
   background-color: #0f172a !important;
   color: #f1f5f9 !important;
 }
 
+/* Main containers, cards, and sidebars */
 html.dark header,
 html.dark main,
+html.dark aside,
 html.dark form,
 html.dark div[style*="background-color: rgb(255, 255, 255)"],
 html.dark div[style*="background-color: #fff"],
@@ -42,27 +17,37 @@ html.dark div[style*="background-color: #ffffff"] {
   border-color: #334155 !important;
 }
 
+/* Inner cards (RightSidebar, forms, Profile main background) */
+html.dark aside > div,
 html.dark main[style*="background-color: #eef6fd"],
-html.dark main[style*="background-color: rgb(238, 246, 253)"] {
-  background-color: #0f172a !important;
-}
-
+html.dark main[style*="background-color: rgb(238, 246, 253)"],
 html.dark form[style*="background-color: #f8fafc"],
 html.dark div[style*="background-color: #f8fafc"] {
   background-color: #0f172a !important;
   border-color: #334155 !important;
 }
 
+/* Force all headings, links, spans, and dark-blue inline text (#0a2540) to bright white */
 html.dark h1,
 html.dark h2,
 html.dark h3,
 html.dark p,
 html.dark strong,
 html.dark span,
-html.dark a {
-  color: #f1f5f9;
+html.dark a,
+html.dark div[style*="color: #0a2540"],
+html.dark div[style*="color: rgb(10, 37, 64)"] {
+  color: #f8fafc !important;
 }
 
+/* Keep secondary muted text readable */
+html.dark div[style*="color: #64748b"],
+html.dark span[style*="color: #64748b"],
+html.dark div[style*="color: #425466"] {
+  color: #94a3b8 !important;
+}
+
+/* Inputs & Follow buttons in Dark Mode */
 html.dark input,
 html.dark textarea {
   background-color: #0f172a !important;
@@ -70,7 +55,7 @@ html.dark textarea {
   border-color: #475569 !important;
 }
 
-html.dark aside {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
+html.dark aside button {
+  background-color: #1DA1F2 !important;
+  color: #ffffff !important;
 }
