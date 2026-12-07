@@ -7,6 +7,13 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLikes } from "@/context/LikesContext";
 
+interface CommentItem {
+  id: string;
+  author: string;
+  authorId: string;
+  text: string;
+}
+
 interface TweetProps {
   tweet: {
     id: string;
@@ -18,6 +25,7 @@ interface TweetProps {
     authorId?: string;
     authorAvatar?: string;
     authorDisplayName?: string;
+    comments?: CommentItem[];
     reactions: {
       likes: number;
       dislikes: number;
@@ -27,7 +35,6 @@ interface TweetProps {
   onDelete?: (id: string) => void;
 }
 
-// Convert YouTube links into embed URLs cleanly without regex
 function getYouTubeEmbedUrl(url: string): string | null {
   try {
     const parsed = new URL(url);
@@ -50,6 +57,11 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
 
   const isLiked = likedIds.includes(tweet.id);
   const [likesCount, setLikesCount] = useState(tweet.reactions?.likes || 0);
+  const [comments, setComments] = useState<CommentItem[]>(tweet.comments || []);
+  const [showComments, setShowComments] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [submittingComment, setSubmittingComment] = useState(false);
+
   const isOwner = Boolean(user && tweet.authorId && user.userId === tweet.authorId);
 
   const handleLikeClick = async () => {
@@ -70,6 +82,30 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
     if (res.ok && onDelete) {
       onDelete(tweet.id);
     }
+  };
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    if (!commentText.trim()) return;
+
+    setSubmittingComment(true);
+    const res = await fetch("/api/tweets/" + tweet.id + "/comment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: commentText }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      setComments(data.comments || []);
+      setCommentText("");
+      setShowComments(true);
+    }
+    setSubmittingComment(false);
   };
 
   const mediaUrl = tweet.imageUrl || "";
@@ -104,7 +140,7 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
             ) : (
-              (tweet.authorDisplayName || tweet.author || "A").toUpperCase()
+              (tweet.authorDisplayName || tweet.author || "A")[0].toUpperCase()
             )}
           </div>
 
@@ -136,13 +172,13 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
         )}
       </div>
 
-      {/* Clickable Title & Body linking to /tweet/[id] */}
+      {/* Title & Body */}
       <Link href={"/tweet/" + tweet.id} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
         <h3 style={{ margin: "0 0 8px 0" }}>{tweet.title}</h3>
         <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
       </Link>
 
-      {/* Media Player / Image */}
+      {/* Media */}
       {mediaUrl && (
         <div style={{ marginBottom: "10px" }}>
           {youtubeEmbedUrl ? (
@@ -151,37 +187,20 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
               title={tweet.title}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
-              style={{
-                width: "100%",
-                height: "315px",
-                borderRadius: "8px",
-                border: "1px solid #eee",
-              }}
+              style={{ width: "100%", height: "315px", borderRadius: "8px", border: "1px solid #eee" }}
             />
           ) : isDirectVideo ? (
             <video
               src={mediaUrl}
               controls
-              style={{
-                width: "100%",
-                maxHeight: "320px",
-                borderRadius: "8px",
-                border: "1px solid #eee",
-                backgroundColor: "#000",
-              }}
+              style={{ width: "100%", maxHeight: "320px", borderRadius: "8px", border: "1px solid #eee", backgroundColor: "#000" }}
             />
           ) : (
             <Link href={"/tweet/" + tweet.id}>
               <img
                 src={mediaUrl}
                 alt={tweet.title}
-                style={{
-                  width: "100%",
-                  maxHeight: "320px",
-                  objectFit: "cover",
-                  borderRadius: "8px",
-                  border: "1px solid #eee",
-                }}
+                style={{ width: "100%", maxHeight: "320px", objectFit: "cover", borderRadius: "8px", border: "1px solid #eee" }}
               />
             </Link>
           )}
@@ -205,12 +224,79 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
           👍 {likesCount}
         </button>
 
+        <button
+          onClick={() => setShowComments(!showComments)}
+          style={{
+            backgroundColor: "#f3f4f6",
+            color: "#333",
+            border: "1px solid #ddd",
+            borderRadius: "20px",
+            padding: "4px 12px",
+            cursor: "pointer",
+          }}
+        >
+          💬 {comments.length}
+        </button>
+
         <span>👁️ {tweet.views || 1}</span>
       </div>
 
-      <p style={{ margin: 0, color: "#1DA1F2", fontSize: "14px" }}>
+      <p style={{ margin: "0 0 8px 0", color: "#1DA1F2", fontSize: "14px" }}>
         Tags: {tweet.tags?.join(", ")}
       </p>
+
+      {/* Comments Section (Always shows existing comments + reply box when opened or when comments exist) */}
+      {(showComments || comments.length > 0) && (
+        <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid #eee" }}>
+          {comments.map((c) => (
+            <div
+              key={c.id}
+              style={{
+                backgroundColor: "#f8fafc",
+                padding: "8px 12px",
+                borderRadius: "8px",
+                marginBottom: "6px",
+                fontSize: "13px",
+              }}
+            >
+              <strong style={{ color: "#0a2540" }}>@{c.author}: </strong>
+              <span style={{ color: "#334155" }}>{c.text}</span>
+            </div>
+          ))}
+
+          <form onSubmit={handleAddComment} style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+            <input
+              type="text"
+              placeholder={user ? "Write a comment..." : "Log in to comment..."}
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              style={{
+                flex: 1,
+                padding: "7px 12px",
+                borderRadius: "18px",
+                border: "1px solid #cbd5e1",
+                fontSize: "13px",
+              }}
+            />
+            <button
+              type="submit"
+              disabled={submittingComment}
+              style={{
+                backgroundColor: "#1DA1F2",
+                color: "#fff",
+                border: "none",
+                borderRadius: "18px",
+                padding: "6px 14px",
+                fontSize: "13px",
+                fontWeight: "bold",
+                cursor: "pointer",
+              }}
+            >
+              Reply
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

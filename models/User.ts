@@ -3,24 +3,11 @@ import mongoose from "mongoose";
 
 const UserSchema = new mongoose.Schema(
   {
-    username: {
-      type: String,
-      required: true,
-      unique: true,
-      trim: true,
-    },
-    displayName: {
-      type: String,
-      default: "",
-    },
-    avatarUrl: {
-      type: String,
-      default: "",
-    },
-    passwordHash: {
-      type: String,
-      required: true,
-    },
+    username: { type: String, required: true, unique: true, trim: true },
+    displayName: { type: String, default: "" },
+    avatarUrl: { type: String, default: "" },
+    following: { type: [String], default: [] },
+    passwordHash: { type: String, required: true },
   },
   { timestamps: true }
 );

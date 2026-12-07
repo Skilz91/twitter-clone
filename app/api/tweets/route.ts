@@ -9,7 +9,6 @@ export async function GET() {
   await makeSureDbIsReady();
   const tweets = await Tweet.find({}).sort({ createdAt: -1 }).lean();
 
-  // Fetch all users to attach their latest avatarUrl and displayName
   const users = await User.find({}).select("username displayName avatarUrl").lean();
   const userMap = new Map(
     users.map((u) => [
@@ -31,6 +30,12 @@ export async function GET() {
       authorId: authorIdStr,
       authorAvatar: authorProfile?.avatarUrl || "",
       authorDisplayName: authorProfile?.displayName || t.author || "Anonymous",
+      comments: (t.comments || []).map((c: { _id: unknown; author: string; authorId: string; text: string }) => ({
+        id: String(c._id),
+        author: c.author,
+        authorId: c.authorId,
+        text: c.text,
+      })),
     };
   });
 
@@ -64,6 +69,7 @@ export async function POST(request: NextRequest) {
       authorId: String(tweet.authorId),
       authorAvatar: dbUser?.avatarUrl || "",
       authorDisplayName: dbUser?.displayName || user.username,
+      comments: [],
     };
 
     return Response.json(formattedTweet, { status: 201 });

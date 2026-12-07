@@ -34,7 +34,7 @@ export default function Header() {
       <div style={{ padding: "12px 20px" }}>
         <div style={{ maxWidth: "900px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <Link href="/" style={{ fontSize: "20px", fontWeight: "bold", color: "#1DA1F2", textDecoration: "none" }}>
-            🐦 Twitter Clone
+            🐦 Skillz 
           </Link>
 
           <div style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "14px" }}>
