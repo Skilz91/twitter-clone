@@ -4,7 +4,6 @@ import { makeSureDbIsReady } from "@/lib/db";
 import { User } from "@/models/User";
 import { getAuthUser } from "@/lib/auth";
 
-// GET /api/profile -> fetch logged-in user's profile details
 export async function GET() {
   const authUser = await getAuthUser();
   if (!authUser) {
@@ -18,15 +17,27 @@ export async function GET() {
     return Response.json({ error: "User not found" }, { status: 404 });
   }
 
+  // Find all users whose "following" list includes "@username"
+  const myHandle = "@" + user.username;
+  const followerDocs = await User.find({ following: myHandle })
+    .select("username displayName")
+    .lean();
+
+  const followers = followerDocs.map((f) => ({
+    username: f.username,
+    displayName: f.displayName || f.username,
+  }));
+
   return Response.json({
     userId: String(user._id),
     username: user.username,
     displayName: user.displayName || user.username,
     avatarUrl: user.avatarUrl || "",
+    followingCount: (user.following || []).length,
+    followers,
   });
 }
 
-// PATCH /api/profile -> update displayName and avatarUrl
 export async function PATCH(request: NextRequest) {
   const authUser = await getAuthUser();
   if (!authUser) {

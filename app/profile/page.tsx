@@ -5,27 +5,38 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { useLikes } from "@/context/LikesContext";
+import TweetCard from "@/components/TweetCard";
 
 interface UserTweet {
   id: string;
   title: string;
   body: string;
   imageUrl?: string;
+  tags: string[];
+  author?: string;
   authorId?: string;
-  createdAt?: string;
+  authorAvatar?: string;
+  authorDisplayName?: string;
   reactions: { likes: number; dislikes: number };
+  views: number;
+}
+
+interface FollowerUser {
+  username: string;
+  displayName: string;
 }
 
 export default function ProfilePage() {
   const { user, loading } = useAuth();
-  const { likedIds, toggleLike } = useLikes();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState("");
   const [editing, setEditing] = useState(false);
+  const [followingCount, setFollowingCount] = useState(0);
+  const [followers, setFollowers] = useState<FollowerUser[]>([]);
+  const [showFollowers, setShowFollowers] = useState(false);
   const [tweets, setTweets] = useState<UserTweet[]>([]);
 
   useEffect(() => {
@@ -39,6 +50,8 @@ export default function ProfilePage() {
       .then((d) => {
         setName(d?.displayName || user.username);
         setAvatar(d?.avatarUrl || "");
+        setFollowingCount(d?.followingCount || 0);
+        setFollowers(d?.followers || []);
       });
 
     fetch("/api/tweets")
@@ -49,7 +62,7 @@ export default function ProfilePage() {
   }, [user]);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.item(0);
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -76,17 +89,8 @@ export default function ProfilePage() {
     if (res.ok) setEditing(false);
   };
 
-  const handleLike = async (e: React.MouseEvent, id: string) => {
-    e.preventDefault();
-    const liked = likedIds.includes(id);
-    setTweets((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? { ...t, reactions: { ...t.reactions, likes: (t.reactions?.likes || 0) + (liked ? -1 : 1) } }
-          : t
-      )
-    );
-    await toggleLike(id);
+  const handleDelete = (deletedId: string) => {
+    setTweets((prev) => prev.filter((t) => t.id !== deletedId));
   };
 
   if (loading || !user) return <main style={{ padding: 30 }}>Loading...</main>;
@@ -135,7 +139,39 @@ export default function ProfilePage() {
 
         <h1 style={{ margin: "0 0 8px", fontSize: 24, fontWeight: 800, color: "#0a2540" }}>My Profile</h1>
         <div style={{ fontSize: 20, fontWeight: 700, color: "#0a2540", marginBottom: 4 }}>{name || user.username}</div>
-        <div style={{ fontSize: 15, color: "#425466", marginBottom: 20 }}>@{user.username}</div>
+        <div style={{ fontSize: 15, color: "#425466", marginBottom: 14 }}>@{user.username}</div>
+
+        {/* Following & Followers Stats */}
+        <div style={{ display: "flex", justifyContent: "center", gap: 24, marginBottom: 18, fontSize: 14 }}>
+          <div>
+            <strong>{followingCount}</strong>{" "}
+            <span style={{ color: "#64748b" }}>Following</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFollowers(!showFollowers)}
+            style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 14, color: "inherit" }}
+          >
+            <strong>{followers.length}</strong>{" "}
+            <span style={{ color: "#1DA1F2", fontWeight: 600 }}>
+              {followers.length === 1 ? "Follower" : "Followers"}
+            </span>
+          </button>
+        </div>
+
+        {showFollowers && (
+          <div style={{ maxWidth: 320, margin: "0 auto 16px", padding: "10px 14px", borderRadius: 10, backgroundColor: "#f8fafc", border: "1px solid #e2e8f0", fontSize: 13 }}>
+            {followers.length === 0 ? (
+              <span style={{ color: "#64748b" }}>No followers yet.</span>
+            ) : (
+              followers.map((f) => (
+                <div key={f.username} style={{ padding: "4px 0" }}>
+                  <strong>{f.displayName}</strong> <span style={{ color: "#64748b" }}>@{f.username}</span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
         {!editing ? (
           <button
@@ -189,43 +225,10 @@ export default function ProfilePage() {
           No tweets posted yet. Go to Home to post your first tweet!
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {tweets.map((tweet) => {
-            const liked = likedIds.includes(tweet.id);
-            const dateStr = tweet.createdAt
-              ? new Date(tweet.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-              : "Today";
-            return (
-              <Link key={tweet.id} href={`/tweet/${tweet.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                <div style={{ backgroundColor: "#fff", borderRadius: 14, padding: 16, display: "flex", gap: 14, boxShadow: "0 2px 10px rgba(10,37,64,0.04)" }}>
-                  <div style={{ width: 46, height: 46, borderRadius: "50%", backgroundColor: "#073763", flexShrink: 0, overflow: "hidden" }}>
-                    {avatar && <img src={avatar} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ marginBottom: 4, fontSize: 15 }}>
-                      <strong style={{ color: "#0a2540" }}>{name || user.username}</strong>{" "}
-                      <span style={{ color: "#64748b", fontSize: 14 }}>{dateStr}</span>
-                    </div>
-                    <p style={{ margin: "0 0 12px", color: "#1e293b", fontSize: 15 }}>{tweet.body}</p>
-                    {tweet.imageUrl && (
-                      <img src={tweet.imageUrl} alt={tweet.title} style={{ width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 10, marginBottom: 12 }} />
-                    )}
-                    <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 260, color: "#475569", fontSize: 15 }}>
-                      <span>💬</span>
-                      <span>🔁</span>
-                      <button
-                        onClick={(e) => handleLike(e, tweet.id)}
-                        style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: liked ? "#e11d48" : "#475569", fontWeight: liked ? "bold" : "normal", fontSize: 15 }}
-                      >
-                        {liked ? "❤️" : "🤍"} {tweet.reactions?.likes || 0}
-                      </button>
-                      <span>📤</span>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
+        <div>
+          {tweets.map((tweet) => (
+            <TweetCard key={tweet.id} tweet={tweet} onDelete={handleDelete} />
+          ))}
         </div>
       )}
     </main>
