@@ -1,7 +1,7 @@
 // components/TweetCard.tsx
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -26,28 +26,10 @@ interface TweetProps {
     authorAvatar?: string;
     authorDisplayName?: string;
     comments?: CommentItem[];
-    reactions: {
-      likes: number;
-      dislikes: number;
-    };
+    reactions: { likes: number; dislikes: number };
     views: number;
   };
   onDelete?: (id: string) => void;
-}
-
-function getYouTubeEmbedUrl(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    let videoId = "";
-    if (parsed.hostname.includes("youtu.be")) {
-      videoId = parsed.pathname.slice(1);
-    } else if (parsed.hostname.includes("youtube.com")) {
-      videoId = parsed.searchParams.get("v") || parsed.pathname.split("/").pop() || "";
-    }
-    return videoId ? "https://youtube-nocookie.com" + videoId : null;
-  } catch {
-    return null;
-  }
 }
 
 export default function TweetCard({ tweet, onDelete }: TweetProps) {
@@ -60,162 +42,140 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
   const [comments, setComments] = useState<CommentItem[]>(tweet.comments || []);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
-  const [submittingComment, setSubmittingComment] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
 
   const isOwner = Boolean(user && tweet.authorId && user.userId === tweet.authorId);
+  const targetHandle = "@" + (tweet.author || "");
 
-  const handleLikeClick = async () => {
-    if (!user) {
-      router.push("/login");
-      return;
-    }
+  useEffect(() => {
+    if (!user || isOwner || !tweet.author) return;
+    let ignore = false;
+    fetch("/api/follow")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!ignore && data?.following) {
+          setIsFollowing(data.following.includes(targetHandle));
+        }
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [user, isOwner, tweet.author, targetHandle]);
 
+  const handleFollow = async () => {
+    if (!user) return router.push("/login");
+    const next = !isFollowing;
+    setIsFollowing(next);
+    const res = await fetch("/api/follow", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetHandle }),
+    });
+    if (!res.ok) setIsFollowing(!next);
+  };
+
+  const handleLike = async () => {
+    if (!user) return router.push("/login");
     setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
-    const success = await toggleLike(tweet.id);
-    if (!success) {
-      setLikesCount((prev) => (isLiked ? prev + 1 : prev - 1));
-    }
+    const ok = await toggleLike(tweet.id);
+    if (!ok) setLikesCount((prev) => (isLiked ? prev + 1 : prev - 1));
   };
 
-  const handleDeleteClick = async () => {
+  const handleDelete = async () => {
     const res = await fetch("/api/tweets/" + tweet.id, { method: "DELETE" });
-    if (res.ok && onDelete) {
-      onDelete(tweet.id);
-    }
+    if (res.ok && onDelete) onDelete(tweet.id);
   };
 
-  const handleAddComment = async (e: React.FormEvent) => {
+  const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      router.push("/login");
-      return;
-    }
+    if (!user) return router.push("/login");
     if (!commentText.trim()) return;
-
-    setSubmittingComment(true);
+    setSubmitting(true);
     const res = await fetch("/api/tweets/" + tweet.id + "/comment", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: commentText }),
     });
-
     if (res.ok) {
       const data = await res.json();
       setComments(data.comments || []);
       setCommentText("");
       setShowComments(true);
     }
-    setSubmittingComment(false);
+    setSubmitting(false);
   };
 
   const mediaUrl = tweet.imageUrl || "";
-  const youtubeEmbedUrl = mediaUrl ? getYouTubeEmbedUrl(mediaUrl) : null;
-  const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl);
+  const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl);
 
   return (
-    <div style={{ border: "1px solid #ddd", padding: "15px", margin: "15px", borderRadius: "8px", backgroundColor: "#fff" }}>
-      {/* Author Header Row */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <div
-            style={{
-              width: "38px",
-              height: "38px",
-              borderRadius: "50%",
-              backgroundColor: "#073763",
-              overflow: "hidden",
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#fff",
-              fontWeight: "bold",
-              fontSize: "14px",
-            }}
-          >
+    <div style={{ border: "1px solid #ddd", padding: 15, margin: 15, borderRadius: 8, backgroundColor: "#fff" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 38, height: 38, borderRadius: "50%", backgroundColor: "#073763", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: "bold", fontSize: 14 }}>
             {tweet.authorAvatar ? (
-              <img
-                src={tweet.authorAvatar}
-                alt={tweet.authorDisplayName || tweet.author || "User"}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
+              <img src={tweet.authorAvatar} alt={tweet.author || "User"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             ) : (
-              (tweet.authorDisplayName || tweet.author || "A")[0].toUpperCase()
+              (tweet.authorDisplayName || tweet.author || "A").charAt(0).toUpperCase()
             )}
           </div>
-
           <div>
-            <div style={{ fontSize: "14px", fontWeight: "bold", color: "#0a2540" }}>
-              {tweet.authorDisplayName || tweet.author || "Anonymous"}
-            </div>
-            <div style={{ fontSize: "12px", color: "#64748b" }}>
-              @{tweet.author || "Anonymous"}
-            </div>
+            <div style={{ fontSize: 14, fontWeight: "bold", color: "#0a2540" }}>{tweet.authorDisplayName || tweet.author || "Anonymous"}</div>
+            <div style={{ fontSize: 12, color: "#64748b" }}>@{tweet.author || "Anonymous"}</div>
           </div>
         </div>
 
-        {isOwner && (
-          <button
-            onClick={handleDeleteClick}
-            style={{
-              backgroundColor: "#fee2e2",
-              color: "#dc2626",
-              border: "1px solid #fca5a5",
-              borderRadius: "14px",
-              padding: "3px 10px",
-              fontSize: "12px",
-              cursor: "pointer",
-            }}
-          >
+        {isOwner ? (
+          <button onClick={handleDelete} style={{ backgroundColor: "#fee2e2", color: "#dc2626", border: "1px solid #fca5a5", borderRadius: 14, padding: "3px 10px", fontSize: 12, cursor: "pointer" }}>
             🗑️ Delete
           </button>
+        ) : (
+          tweet.author && (
+            <button
+              onClick={handleFollow}
+              style={{
+                backgroundColor: isFollowing ? "#e0f2fe" : "#0f172a",
+                color: isFollowing ? "#0284c7" : "#fff",
+                border: isFollowing ? "1px solid #38bdf8" : "none",
+                borderRadius: 14,
+                padding: "4px 12px",
+                fontSize: 12,
+                fontWeight: "bold",
+                cursor: "pointer",
+              }}
+            >
+              {isFollowing ? "Following" : "+ Follow"}
+            </button>
+          )
         )}
       </div>
 
-      {/* Title & Body */}
       <Link href={"/tweet/" + tweet.id} style={{ textDecoration: "none", color: "inherit", display: "block" }}>
-        <h3 style={{ margin: "0 0 8px 0" }}>{tweet.title}</h3>
-        <p style={{ margin: "0 0 10px 0", color: "#333" }}>{tweet.body}</p>
+        <h3 style={{ margin: "0 0 8px" }}>{tweet.title}</h3>
+        <p style={{ margin: "0 0 10px", color: "#333" }}>{tweet.body}</p>
       </Link>
 
-      {/* Media */}
       {mediaUrl && (
-        <div style={{ marginBottom: "10px" }}>
-          {youtubeEmbedUrl ? (
-            <iframe
-              src={youtubeEmbedUrl}
-              title={tweet.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              style={{ width: "100%", height: "315px", borderRadius: "8px", border: "1px solid #eee" }}
-            />
-          ) : isDirectVideo ? (
-            <video
-              src={mediaUrl}
-              controls
-              style={{ width: "100%", maxHeight: "320px", borderRadius: "8px", border: "1px solid #eee", backgroundColor: "#000" }}
-            />
+        <div style={{ marginBottom: 10 }}>
+          {isVideo ? (
+            <video src={mediaUrl} controls style={{ width: "100%", maxHeight: 320, borderRadius: 8, backgroundColor: "#000" }} />
           ) : (
             <Link href={"/tweet/" + tweet.id}>
-              <img
-                src={mediaUrl}
-                alt={tweet.title}
-                style={{ width: "100%", maxHeight: "320px", objectFit: "cover", borderRadius: "8px", border: "1px solid #eee" }}
-              />
+              <img src={mediaUrl} alt={tweet.title} style={{ width: "100%", maxHeight: 320, objectFit: "cover", borderRadius: 8 }} />
             </Link>
           )}
         </div>
       )}
 
-      {/* Action Buttons Row */}
-      <div style={{ display: "flex", alignItems: "center", gap: "15px", margin: "0 0 8px 0", fontSize: "14px", color: "#666" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 15, margin: "0 0 8px", fontSize: 14, color: "#666" }}>
         <button
-          onClick={handleLikeClick}
+          onClick={handleLike}
           style={{
             backgroundColor: isLiked ? "#e0f2fe" : "#f3f4f6",
             color: isLiked ? "#0284c7" : "#333",
             border: isLiked ? "1px solid #38bdf8" : "1px solid #ddd",
-            borderRadius: "20px",
+            borderRadius: 20,
             padding: "4px 12px",
             cursor: "pointer",
             fontWeight: isLiked ? "bold" : "normal",
@@ -224,74 +184,33 @@ export default function TweetCard({ tweet, onDelete }: TweetProps) {
           👍 {likesCount}
         </button>
 
-        <button
-          onClick={() => setShowComments(!showComments)}
-          style={{
-            backgroundColor: "#f3f4f6",
-            color: "#333",
-            border: "1px solid #ddd",
-            borderRadius: "20px",
-            padding: "4px 12px",
-            cursor: "pointer",
-          }}
-        >
+        <button onClick={() => setShowComments(!showComments)} style={{ backgroundColor: "#f3f4f6", color: "#333", border: "1px solid #ddd", borderRadius: 20, padding: "4px 12px", cursor: "pointer" }}>
           💬 {comments.length}
         </button>
 
         <span>👁️ {tweet.views || 1}</span>
       </div>
 
-      <p style={{ margin: "0 0 8px 0", color: "#1DA1F2", fontSize: "14px" }}>
-        Tags: {tweet.tags?.join(", ")}
-      </p>
+      <p style={{ margin: "0 0 8px", color: "#1DA1F2", fontSize: 14 }}>Tags: {tweet.tags?.join(", ")}</p>
 
-      {/* Comments Section (Always shows existing comments + reply box when opened or when comments exist) */}
       {(showComments || comments.length > 0) && (
-        <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid #eee" }}>
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #eee" }}>
           {comments.map((c) => (
-            <div
-              key={c.id}
-              style={{
-                backgroundColor: "#f8fafc",
-                padding: "8px 12px",
-                borderRadius: "8px",
-                marginBottom: "6px",
-                fontSize: "13px",
-              }}
-            >
+            <div key={c.id} style={{ backgroundColor: "#f8fafc", padding: "8px 12px", borderRadius: 8, marginBottom: 6, fontSize: 13 }}>
               <strong style={{ color: "#0a2540" }}>@{c.author}: </strong>
               <span style={{ color: "#334155" }}>{c.text}</span>
             </div>
           ))}
 
-          <form onSubmit={handleAddComment} style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+          <form onSubmit={handleComment} style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <input
               type="text"
               placeholder={user ? "Write a comment..." : "Log in to comment..."}
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
-              style={{
-                flex: 1,
-                padding: "7px 12px",
-                borderRadius: "18px",
-                border: "1px solid #cbd5e1",
-                fontSize: "13px",
-              }}
+              style={{ flex: 1, padding: "7px 12px", borderRadius: 18, border: "1px solid #cbd5e1", fontSize: 13 }}
             />
-            <button
-              type="submit"
-              disabled={submittingComment}
-              style={{
-                backgroundColor: "#1DA1F2",
-                color: "#fff",
-                border: "none",
-                borderRadius: "18px",
-                padding: "6px 14px",
-                fontSize: "13px",
-                fontWeight: "bold",
-                cursor: "pointer",
-              }}
-            >
+            <button type="submit" disabled={submitting} style={{ backgroundColor: "#1DA1F2", color: "#fff", border: "none", borderRadius: 18, padding: "6px 14px", fontSize: 13, fontWeight: "bold", cursor: "pointer" }}>
               Reply
             </button>
           </form>
