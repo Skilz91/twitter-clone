@@ -62,3 +62,7 @@ html.dark aside button {
   background-color: #1DA1F2 !important;
   color: #ffffff !important;
 }
+html.dark span.christmas-red {
+  color: #ef4444 !important;
+}
+
